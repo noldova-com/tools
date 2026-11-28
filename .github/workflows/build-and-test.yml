@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build-and-test:
     name: Build and test
-    uses: noldova-com/.github/.github/workflows/build-and-test.yml@49b5f6ef5d2ad8f66b3ed28f9dc9c9cf5c8b3014 # v2.52.0
+    uses: noldova-com/.github/.github/workflows/build-and-test.yml@717776185d3c1794223ce06b6cb6b6d4e5dc21db # v2.54.0
     permissions:
       contents: read
       packages: read
@@ -34,7 +34,7 @@ jobs:
 
   versions:
     name: Versions
-    uses: noldova-com/.github/.github/workflows/versions.yml@49b5f6ef5d2ad8f66b3ed28f9dc9c9cf5c8b3014 # v2.52.0
+    uses: noldova-com/.github/.github/workflows/versions.yml@717776185d3c1794223ce06b6cb6b6d4e5dc21db # v2.54.0
     permissions: {}
     with:
       targets: linux-x64
