@@ -1645,9 +1645,10 @@ export declare class Npm {
 
   /**
    * Fetches a published version's archive into npm's cache with
-   * `npm cache add <specifier> --prefer-online`, through the registry and
-   * credentials npm's configuration names, as an install would; on Windows,
-   * through `cmd.exe`.
+   * `npm cache add <specifier> --prefer-online --loglevel error`, through the
+   * registry and credentials npm's configuration names, as an install would,
+   * and with npm's error code in its error output even when the environment
+   * silences npm, as `npm run --silent` does; on Windows, through `cmd.exe`.
    *
    * @param specifier The version, such as `@noldova/tools.pipelines@0.0.4`.
    * @param registry The registry's URL, such as the package's

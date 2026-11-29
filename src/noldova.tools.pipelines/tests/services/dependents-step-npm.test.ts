@@ -87,7 +87,7 @@ export class DependentsStepNpmTests {
     const result = await new Npm(new ProcessRunner(), dependent.directory).fetchArchiveAsync(`@noldova/core@${version}`, null);
 
     Assert.isFalse(result.isSuccessful);
-    Assert.isTrue(result.errorOutput.includes(code), result.errorOutput);
+    Assert.isTrue(result.errorOutput.includes(code), `${result.exitCode}|${result.output}|${result.errorOutput}`);
   }
 
   @TestMethod

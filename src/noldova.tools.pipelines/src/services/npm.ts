@@ -38,7 +38,7 @@ export class Npm {
   }
 
   public async fetchArchiveAsync(specifier: string, registry: string | null): Promise<ProcessResult> {
-    return await this.runOnPlatformAsync([...Resources.npmCacheAddValues, specifier, ...Resources.npmPreferOnlineValues,
+    return await this.runOnPlatformAsync([...Resources.npmCacheAddValues, specifier, ...Resources.npmPreferOnlineValues, ...Resources.npmErrorLogValues,
       ...Object.isNull(registry) ? [] : [...Resources.npmRegistryValues, registry]]);
   }
 

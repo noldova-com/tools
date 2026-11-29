@@ -143,6 +143,7 @@ export class Resources {
   public static readonly trailingSlashPattern: RegExp = /\/$/;
   public static readonly npmLockTimeoutMilliseconds: number = 300_000;
   public static readonly npmCacheAddValues: readonly string[] = ["cache", "add"];
+  public static readonly npmErrorLogValues: readonly string[] = ["--loglevel", "error"];
   public static readonly npmJsonValues: readonly string[] = ["--json"];
   public static readonly npmLockValues: readonly string[] = ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"];
   public static readonly npmNotFoundCode: string = "E404";

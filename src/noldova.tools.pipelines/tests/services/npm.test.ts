@@ -57,9 +57,9 @@ export class NpmTests {
     Assert.areEqual(expected, processRunner.calls.join("\n"));
   }
 
-  @TestData("linux", null, "release: npm cache add @noldova/a@0.0.4 --prefer-online")
-  @TestData("linux", "https://registry.example/", "release: npm cache add @noldova/a@0.0.4 --prefer-online --registry https://registry.example/")
-  @TestData("win32", "https://registry.example/", "release: cmd.exe /d /s /c npm.cmd cache add @noldova/a@0.0.4 --prefer-online --registry https://registry.example/")
+  @TestData("linux", null, "release: npm cache add @noldova/a@0.0.4 --prefer-online --loglevel error")
+  @TestData("linux", "https://registry.example/", "release: npm cache add @noldova/a@0.0.4 --prefer-online --loglevel error --registry https://registry.example/")
+  @TestData("win32", "https://registry.example/", "release: cmd.exe /d /s /c npm.cmd cache add @noldova/a@0.0.4 --prefer-online --loglevel error --registry https://registry.example/")
   @TestMethod
   public async fetchesAnArchiveIntoTheCacheFromItsRegistryOrTheConfiguredOneAsync(platform: string, registry: string | null, expected: string): Promise<void> {
     const processRunner = new RecordingProcessRunner(new ProcessResult(1, "", "npm error code E404\n"));
