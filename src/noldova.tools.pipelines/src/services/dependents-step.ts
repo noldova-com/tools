@@ -21,6 +21,7 @@ import type { IUpdateHost } from "../interfaces/i-update-host.js";
 import { DependentsUpdate } from "../models/dependents-update.js";
 import { HandledFailure } from "../models/handled-failure.js";
 import { PinTarget } from "../models/pin-target.js";
+import type { ProcessResult } from "../models/process-result.js";
 import { RelockedFiles } from "../models/relocked-files.js";
 import { StartedUpdate } from "../models/started-update.js";
 import { StepResult } from "../models/step-result.js";
@@ -40,6 +41,7 @@ export class DependentsStep implements IStep {
   private readonly npm: Npm;
   private readonly viewAttempts: number;
   private readonly retryMilliseconds: number;
+  private readonly archiveWaitMilliseconds: number;
   private readonly temporaryRoot: string;
   private readonly output: IStepOutput | undefined;
 
@@ -47,11 +49,13 @@ export class DependentsStep implements IStep {
   public readonly usage: string = Resources.dependentsStepUsage;
 
   public constructor(archiveStep: ArchiveStep, updateHost: IUpdateHost, processRunner: ProcessRunner, npm: Npm, temporaryRoot?: string, output?: IStepOutput,
-    viewAttempts: number = Resources.publishedViewAttempts, retryMilliseconds: number = Resources.publishRetryMilliseconds) {
+    viewAttempts: number = Resources.publishedViewAttempts, retryMilliseconds: number = Resources.publishRetryMilliseconds,
+    archiveWaitMilliseconds: number = Resources.publishWaitMilliseconds) {
     this.archiveStep = archiveStep;
     this.npm = npm;
     this.viewAttempts = viewAttempts;
     this.retryMilliseconds = retryMilliseconds;
+    this.archiveWaitMilliseconds = archiveWaitMilliseconds;
     this.updateHost = updateHost;
     this.processRunner = processRunner;
     this.relock = new DependentRelock(processRunner, npm, updateHost.credentialVariables);
@@ -93,6 +97,10 @@ export class DependentsStep implements IStep {
     const published = await this.readPublishedAsync(manifests, version);
     if (published instanceof StepResult)
       return published;
+
+    const unserved = await this.waitForArchivesAsync(manifests, version);
+    if (!Object.isNull(unserved))
+      return unserved;
 
     const update = new DependentsUpdate(source, version, commit, packageNames, DependentsStep.readOutsidePins(published, packageNames, version), notes);
     const lines: string[] = [];
@@ -244,12 +252,46 @@ export class DependentsStep implements IStep {
       const result = await this.npm.viewManifestAsync(specifier, registry);
       if (result.isSuccessful && result.output.trim().length > 0)
         return JsonReader.parse(result.output, specifier);
-      if (!result.isSuccessful && !result.output.includes(Resources.npmNotFoundCode) && !result.errorOutput.includes(Resources.npmNotFoundCode))
+      if (!result.isSuccessful && !DependentsStep.isNotFound(result))
         return StepResult.failed(Resources.formatNpmFailed(specifier, Resources.npmViewValues, result.exitCode, result.errorOutput));
       if (attempt >= this.viewAttempts)
         return StepResult.failed(Resources.formatPublishedMissing(specifier, this.viewAttempts, this.retryMilliseconds));
       await delayAsync(this.retryMilliseconds);
     }
+  }
+
+  // Waits until the registry serves every released package's archive, since a dependent's checks install it as soon as
+  // its pull request opens, and a registry can serve a version's manifest before its archive.
+  private async waitForArchivesAsync(manifests: readonly JsonReader[], version: string): Promise<StepResult | null> {
+    const deadline = performance.now() + this.archiveWaitMilliseconds;
+    for (const manifest of manifests) {
+      const specifier = Resources.formatSpecifier(manifest.readString(Resources.nameField), version);
+      const registry = DependentsStep.readRegistry(manifest);
+      let result = await this.npm.fetchArchiveAsync(specifier, registry);
+      while (!result.isSuccessful && DependentsStep.isNotServed(result) && performance.now() < deadline) {
+        await delayAsync(this.retryMilliseconds);
+        result = await this.npm.fetchArchiveAsync(specifier, registry);
+      }
+
+      if (result.isSuccessful)
+        continue;
+      if (!DependentsStep.isNotServed(result))
+        return StepResult.failed(Resources.formatNpmFailed(specifier, Resources.npmCacheAddValues, result.exitCode, result.errorOutput));
+
+      return StepResult.failed(Resources.formatArchiveNotServed(specifier, this.archiveWaitMilliseconds));
+    }
+
+    return null;
+  }
+
+  private static isNotFound(result: ProcessResult): boolean {
+    return result.output.includes(Resources.npmNotFoundCode) || result.errorOutput.includes(Resources.npmNotFoundCode);
+  }
+
+  // A registry answers E404 while it serves no archive, and an older copy of the manifest, without the version, makes
+  // npm answer ETARGET.
+  private static isNotServed(result: ProcessResult): boolean {
+    return DependentsStep.isNotFound(result) || result.errorOutput.includes(Resources.npmNoMatchingVersionCode);
   }
 
   private static readRegistry(manifest: JsonReader): string | null {

@@ -30,7 +30,10 @@ class LockingNpm extends Npm {
   public readonly published: Map<string, object> = new Map<string, object>();
   public readonly manifestViews: string[] = [];
   public readonly manifestFailures: ProcessResult[] = [];
+  public readonly archiveFetches: string[] = [];
+  public readonly archiveFailures: ProcessResult[] = [];
   public publishedFrom: string | null = null;
+  public events: string[] = [];
 
   public constructor() {
     super(new ProcessRunner(), ".");
@@ -66,6 +69,14 @@ class LockingNpm extends Npm {
     const manifest = this.published.get(name) ?? this.readSource(name);
 
     return Object.isUndefined(manifest) ? new ProcessResult(1, "", "npm error code E404\n") : new ProcessResult(0, `${JSON.stringify(manifest)}\n`, "");
+  }
+
+  public override async fetchArchiveAsync(specifier: string, registry: string | null): Promise<ProcessResult> {
+    const fetch = `${specifier} ${registry ?? "configured"}`;
+    this.archiveFetches.push(fetch);
+    this.events.push(`fetch ${fetch}`);
+
+    return this.archiveFailures.shift() ?? new ProcessResult(0, "", "");
   }
 
   private readSource(name: string): object | undefined {
@@ -1362,6 +1373,75 @@ export class DependentsStepTests {
   }
 
   @TestMethod
+  public async checksOutNoRepositoryWhileTheRegistryDoesNotServeAnArchiveYetAsync(): Promise<void> {
+    using source = DependentsStepTests.createSource();
+    using pinned = DependentsStepTests.createTarget(DependentsStepTests.PINNED);
+    const host = new FakeUpdateHost();
+    host.repositories.set("noldova-com/pinned", pinned);
+    const npm = new LockingNpm();
+    npm.events = host.events;
+    npm.archiveFailures.push(new ProcessResult(1, "", "npm error code E404\n"), new ProcessResult(1, "", "npm error code E404\n"));
+
+    const result = await DependentsStepTests.createStep(source, host, npm, undefined, undefined, 60_000).runAsync(["0.0.4", source.readHead()]);
+
+    Assert.isTrue(result.isSuccessful, result.message);
+    const firstCheckout = host.events.indexOf("check out noldova-com/pinned");
+    Assert.isTrue(firstCheckout > host.events.findLastIndex(t => t.startsWith("fetch ")), host.events.join("|"));
+    Assert.areEqual(["@noldova/a.b@0.0.4 configured", "@noldova/a.b@0.0.4 configured", "@noldova/a.b@0.0.4 configured"].join("|"), npm.archiveFetches.slice(0, 3).join("|"));
+  }
+
+  @TestMethod
+  public async proposesOnceEveryArchiveTheRegistryServesWithinTheWaitAsync(): Promise<void> {
+    using source = DependentsStepTests.createSource();
+    using pinned = DependentsStepTests.createTarget(DependentsStepTests.PINNED);
+    const host = new FakeUpdateHost();
+    host.repositories.set("noldova-com/pinned", pinned);
+    const npm = new LockingNpm();
+    npm.archiveFailures.push(new ProcessResult(0, "", ""), new ProcessResult(1, "", "npm error code ETARGET\n"));
+
+    const result = await DependentsStepTests.createStep(source, host, npm, undefined, undefined, 60_000).runAsync(["0.0.4", source.readHead()]);
+
+    Assert.isTrue(result.isSuccessful, result.message);
+    Assert.areEqual(npm.manifestViews.length + 1, npm.archiveFetches.length, npm.archiveFetches.join("|"));
+    Assert.areEqual(npm.archiveFetches[1], npm.archiveFetches[2]);
+    Assert.isTrue(host.pushed.has("noldova-com/pinned"));
+  }
+
+  @TestMethod
+  public async failsNamingThePackageWhoseArchiveTheRegistryNeverServesAsync(): Promise<void> {
+    using source = DependentsStepTests.createSource();
+    using pinned = DependentsStepTests.createTarget(DependentsStepTests.PINNED);
+    const host = new FakeUpdateHost();
+    host.repositories.set("noldova-com/pinned", pinned);
+    const npm = new LockingNpm();
+    npm.archiveFailures.push(new ProcessResult(1, "npm error code E404\n", ""));
+
+    const result = await DependentsStepTests.createStep(source, host, npm).runAsync(["0.0.4", source.readHead()]);
+
+    Assert.isFalse(result.isSuccessful);
+    Assert.areEqual("The registry serves @noldova/a.b@0.0.4's manifest but did not serve its archive within 0 seconds, so no repository was proposed the version, since its checks would fail to install it; run the step again once the registry serves it.", result.message);
+    Assert.areEqual("@noldova/a.b@0.0.4 configured", npm.archiveFetches.join("|"));
+    Assert.areEqual(0, host.events.length);
+    Assert.isFalse(host.pushed.has("noldova-com/pinned"));
+  }
+
+  @TestMethod
+  public async failsAtOnceWhenFetchingAnArchiveFailsOtherwiseAsync(): Promise<void> {
+    using source = DependentsStepTests.createSource();
+    const host = new FakeUpdateHost();
+    const npm = new LockingNpm();
+    npm.archiveFailures.push(new ProcessResult(1, "", "npm error code E401\n"));
+
+    const result = await DependentsStepTests.createStep(source, host, npm, undefined, undefined, 60_000).runAsync(["0.0.4", source.readHead()]);
+
+    Assert.isFalse(result.isSuccessful);
+    Assert.isTrue(result.message.startsWith("@noldova/a.b@0.0.4: npm cache add exited with code 1"), result.message);
+    Assert.isTrue(result.message.includes("E401"), result.message);
+    Assert.areEqual(1, npm.archiveFetches.length);
+    Assert.areEqual(0, host.events.length);
+  }
+
+  @TestMethod
   public async failsAtOnceWhenViewingAPublishedManifestFailsOtherwiseAsync(): Promise<void> {
     using source = DependentsStepTests.createSource();
     const npm = new LockingNpm();
@@ -1723,9 +1803,9 @@ export class DependentsStepTests {
     return new ArchiveStep(new Git(processRunner, directory), new Tar(processRunner), new Npm(processRunner, directory));
   }
 
-  private static createStep(source: GitRepositoryFixture, host: FakeUpdateHost, npm: LockingNpm, root?: string, output?: IStepOutput): DependentsStep {
+  private static createStep(source: GitRepositoryFixture, host: FakeUpdateHost, npm: LockingNpm, root?: string, output?: IStepOutput, archiveWaitMilliseconds: number = 0): DependentsStep {
     npm.publishedFrom = source.directory;
 
-    return new DependentsStep(DependentsStepTests.createArchiveStep(source.directory), host, new ProcessRunner(), npm, root, output, 3, 0);
+    return new DependentsStep(DependentsStepTests.createArchiveStep(source.directory), host, new ProcessRunner(), npm, root, output, 3, 0, archiveWaitMilliseconds);
   }
 }

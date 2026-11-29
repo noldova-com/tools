@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { JsonReader } from "@noldova/context.json";
-import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
+import { Assert, TestClass, TestData, TestMethod } from "@noldova/context.testing";
 import { ArchiveStep, DependentsStep, Git, Npm, ProcessResult, ProcessRunner, type StepResult, Tar } from "@noldova/tools.pipelines";
 
 import { FakeUpdateHost } from "./fake-update-host.js";
@@ -56,6 +56,10 @@ class ReleasedManifestNpm extends Npm {
   public override viewManifestAsync(): Promise<ProcessResult> {
     return Promise.resolve(new ProcessResult(0, JSON.stringify(this.manifest), ""));
   }
+
+  public override fetchArchiveAsync(): Promise<ProcessResult> {
+    return Promise.resolve(new ProcessResult(0, "", ""));
+  }
 }
 
 // The dependents step with the real npm, against a local registry: a dependent's lock file holds the released
@@ -69,6 +73,22 @@ export class DependentsStepNpmTests {
   private static readonly APP_LOCK: string = "app/package-lock.json";
   private static readonly OWN: string = "@noldova/own";
   private static readonly OPTIONAL_COMPILER: Readonly<Record<string, { readonly optional: boolean }>> = { "@noldova/compiler": { optional: true } };
+
+  // The local registry serves manifests but no archive, as a registry does between a publish and serving its archive.
+  @TestData("1.0.1", "E404")
+  @TestData("1.0.2", "ETARGET")
+  @TestMethod
+  public async answersWithTheCodeTheArchiveWaitRetriesWhileNoArchiveIsServedAsync(version: string, code: string): Promise<void> {
+    using _ = DependentsStepNpmTests.turnOffCompileCache();
+    await using registry = await LocalRegistryFixture.startAsync();
+    registry.publish("@noldova/core", "1.0.1");
+    using dependent = await DependentsStepNpmTests.createDependentAsync(registry, { "@noldova/core": "1.0.1" });
+
+    const result = await new Npm(new ProcessRunner(), dependent.directory).fetchArchiveAsync(`@noldova/core@${version}`, null);
+
+    Assert.isFalse(result.isSuccessful);
+    Assert.isTrue(result.errorOutput.includes(code), result.errorOutput);
+  }
 
   @TestMethod
   public async relocksALockWhosePreviousReleaseNeedsTheOlderPeersAsync(): Promise<void> {

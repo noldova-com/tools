@@ -142,9 +142,11 @@ export class Resources {
   public static readonly nestedNodeModulesSegment: string = "/node_modules/";
   public static readonly trailingSlashPattern: RegExp = /\/$/;
   public static readonly npmLockTimeoutMilliseconds: number = 300_000;
+  public static readonly npmCacheAddValues: readonly string[] = ["cache", "add"];
   public static readonly npmJsonValues: readonly string[] = ["--json"];
   public static readonly npmLockValues: readonly string[] = ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"];
   public static readonly npmNotFoundCode: string = "E404";
+  public static readonly npmNoMatchingVersionCode: string = "ETARGET";
   public static readonly npmNoticeLine: string = "npm notice";
   public static readonly npmNoticePrefix: string = "npm notice ";
   public static readonly codeField: "code" = TestingResources.codeField;
@@ -677,6 +679,10 @@ export class Resources {
 
   public static formatPublishedMissing(specifier: string, attempts: number, retryMilliseconds: number): string {
     return `The registry served no ${specifier} after ${attempts} tries, ${retryMilliseconds / Resources.millisecondsPerSecond} seconds apart, so the step can't read what it needs.`;
+  }
+
+  public static formatArchiveNotServed(specifier: string, waitMilliseconds: number): string {
+    return `The registry serves ${specifier}'s manifest but did not serve its archive within ${waitMilliseconds / Resources.millisecondsPerSecond} seconds, so no repository was proposed the version, since its checks would fail to install it; run the step again once the registry serves it.`;
   }
 
   public static formatNotServed(specifier: string, waitMilliseconds: number): string {

@@ -33,12 +33,13 @@ export class Npm {
   }
 
   public async viewManifestAsync(specifier: string, registry: string | null): Promise<ProcessResult> {
-    const values = [...Resources.npmViewValues, specifier, ...Resources.npmJsonValues, ...Resources.npmPreferOnlineValues,
-      ...Object.isNull(registry) ? [] : [...Resources.npmRegistryValues, registry]];
+    return await this.runOnPlatformAsync([...Resources.npmViewValues, specifier, ...Resources.npmJsonValues, ...Resources.npmPreferOnlineValues,
+      ...Object.isNull(registry) ? [] : [...Resources.npmRegistryValues, registry]]);
+  }
 
-    return this.platform === Resources.windowsPlatform
-      ? await this.processRunner.runAsync(Resources.windowsShellProgram, [...Resources.windowsShellValues, [Resources.windowsNpmProgram, ...values].join(Resources.valueSeparator)], this.workingDirectory)
-      : await this.processRunner.runAsync(Resources.npmProgram, values, this.workingDirectory);
+  public async fetchArchiveAsync(specifier: string, registry: string | null): Promise<ProcessResult> {
+    return await this.runOnPlatformAsync([...Resources.npmCacheAddValues, specifier, ...Resources.npmPreferOnlineValues,
+      ...Object.isNull(registry) ? [] : [...Resources.npmRegistryValues, registry]]);
   }
 
   public async readFieldOrEmptyAsync(specifier: string, field: string, registry: string): Promise<string | StepResult> {
@@ -129,6 +130,12 @@ export class Npm {
       throw new BuildException(Resources.npmCommandLineMissing);
 
     return await this.processRunner.runAsync(process.execPath, [commandLinePath, ...values], directory);
+  }
+
+  private async runOnPlatformAsync(values: readonly string[]): Promise<ProcessResult> {
+    return this.platform === Resources.windowsPlatform
+      ? await this.processRunner.runAsync(Resources.windowsShellProgram, [...Resources.windowsShellValues, [Resources.windowsNpmProgram, ...values].join(Resources.valueSeparator)], this.workingDirectory)
+      : await this.processRunner.runAsync(Resources.npmProgram, values, this.workingDirectory);
   }
 
   private async runAsync(values: readonly string[]): Promise<ProcessResult> {
