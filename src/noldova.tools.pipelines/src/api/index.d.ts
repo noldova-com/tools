@@ -1644,6 +1644,31 @@ export declare class Npm {
   public viewManifestAsync(specifier: string, registry: string | null): Promise<ProcessResult>;
 
   /**
+   * Fetches a published version's archive into npm's cache with
+   * `npm cache add <specifier> --prefer-online --loglevel error`, through the
+   * registry and credentials npm's configuration names, as an install would,
+   * and with npm's error code in its error output even when the environment
+   * silences npm, as `npm run --silent` does; on Windows, through `cmd.exe`.
+   *
+   * @param specifier The version, such as `@noldova/tools.pipelines@0.0.4`.
+   * @param registry The registry's URL, such as the package's
+   * `publishConfig.registry`; `null` asks the registry npm's configuration
+   * names.
+   * @returns A promise of how `npm cache add` ended: it fails with `E404` in
+   * its output while the registry doesn't serve the version's archive, and
+   * with `ETARGET` while the manifest it serves lacks the version. It rejects with {@link ProcessException} if `npm` cannot start.
+   * @example
+   * ```ts
+   * import { Npm, ProcessRunner } from "@noldova/tools.pipelines";
+   *
+   * const npm = new Npm(new ProcessRunner(), process.cwd());
+   * const result = await npm.fetchArchiveAsync("@noldova/tools.pipelines@0.0.4", null);
+   * result.isSuccessful; // true once the registry serves the archive
+   * ```
+   */
+  public fetchArchiveAsync(specifier: string, registry: string | null): Promise<ProcessResult>;
+
+  /**
    * Reads a field of a package or a version from the registry, as
    * {@link Npm.viewAsync} does, and gives its value.
    *
@@ -2749,7 +2774,11 @@ export declare class ReproducibleStep implements IStep {
  * each released package depends on and needs as a peer from the package as
  * the registry serves it at the release, with {@link Npm.viewManifestAsync},
  * since a published package can take as a peer range what its source pins
- * exactly. When a released
+ * exactly. Before it checks out any repository, it waits until the registry
+ * serves every released package's archive, with
+ * {@link Npm.fetchArchiveAsync}, since a registry can serve a version's
+ * manifest before its archive, and a dependent's checks install it as soon as
+ * its pull request opens. When a released
  * package needs another package as a peer at an exact version, it moves the
  * repository's exact pins of that package too, when older, and names in the
  * description the released package that needs each. It then follows the
@@ -2843,8 +2872,12 @@ export declare class DependentsStep implements IStep {
    * @param viewAttempts How many times the step asks the registry for a
    * released package's manifest while it answers that it doesn't have the
    * version yet, before it fails naming the package and version. Omitted, 6.
-   * @param retryMilliseconds How long the step waits between those tries.
-   * Omitted, 10 seconds.
+   * @param retryMilliseconds How long the step waits between those tries,
+   * and between those for an archive. Omitted, 10 seconds.
+   * @param archiveWaitMilliseconds How long the step waits, in all, for the
+   * registry to serve the released packages' archives, asking for each with
+   * {@link Npm.fetchArchiveAsync} while npm answers `E404` or `ETARGET`, before it fails
+   * naming the package whose archive it doesn't serve. Omitted, 10 minutes.
    * @example
    * ```ts
    * import { ArchiveStep, DependentsStep, Git, type IUpdateHost, Npm, ProcessRunner, Tar } from "@noldova/tools.pipelines";
@@ -2856,7 +2889,8 @@ export declare class DependentsStep implements IStep {
    * step.name; // "dependents"
    * ```
    */
-  public constructor(archiveStep: ArchiveStep, updateHost: IUpdateHost, processRunner: ProcessRunner, npm: Npm, temporaryRoot?: string, output?: IStepOutput, viewAttempts?: number, retryMilliseconds?: number);
+  public constructor(archiveStep: ArchiveStep, updateHost: IUpdateHost, processRunner: ProcessRunner, npm: Npm, temporaryRoot?: string, output?: IStepOutput, viewAttempts?: number, retryMilliseconds?: number,
+    archiveWaitMilliseconds?: number);
 
   /**
    * Moves the pins in every repository that has them.
@@ -2868,7 +2902,9 @@ export declare class DependentsStep implements IStep {
    * pins moved, that it pins none, which locked packages hold it at its pins,
    * or why it failed. It fails for any number of values but two, a version that isn't
    * one or is a nightly, a commit that isn't a full id, a commit that
-   * releases no package, what the host can't answer, and when any
+   * releases no package, what the host can't answer, a released package
+   * whose archive the registry doesn't serve within the wait, or that npm
+   * fails to fetch for any reason but `E404` or `ETARGET`, and when any
    * repository is left at its pins or fails, after trying every other; its
    * message then starts by saying the packages are published and how many
    * repositories are left at their pins, followed by every repository's line,
