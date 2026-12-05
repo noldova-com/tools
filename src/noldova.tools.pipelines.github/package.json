@@ -22,9 +22,9 @@
     "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
-    "@noldova/context.core": "0.0.19",
-    "@noldova/context.exceptions": "0.0.19",
-    "@noldova/context.json": "0.0.19",
+    "@noldova/context.core": "0.0.20",
+    "@noldova/context.exceptions": "0.0.20",
+    "@noldova/context.json": "0.0.20",
     "@noldova/tools.pipelines": "__VERSION__"
   }
 }
