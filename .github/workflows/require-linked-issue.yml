@@ -18,4 +18,4 @@ permissions:
 jobs:
   check:
     name: Check
-    uses: noldova-com/.github/.github/workflows/linked-issue.yml@b5203d8e403366f1fb31a9423c4c5363802f0370 # v2.63.1
+    uses: noldova-com/.github/.github/workflows/linked-issue.yml@f424253015eb75912aa950381dd575e1f09cd5ca # v2.63.3
