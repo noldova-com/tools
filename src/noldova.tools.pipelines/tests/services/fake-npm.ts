@@ -15,13 +15,16 @@ export class FakeNpm extends Npm {
 
   public readonly calls: string[] = [];
   private readonly views: Map<string, ProcessResult[]>;
-  private readonly publishes: ReadonlyMap<string, ProcessResult>;
+  private readonly publishes: Map<string, ProcessResult[]>;
 
-  public constructor(views: Readonly<Record<string, readonly ProcessResult[]>>, publishes: Readonly<Record<string, ProcessResult>> = {}) {
+  // A publish answers with its archive's result, or with each result of a list in turn and then its last.
+  public constructor(
+    views: Readonly<Record<string, readonly ProcessResult[]>>,
+    publishes: Readonly<Record<string, ProcessResult | readonly ProcessResult[]>> = {}) {
     super(new ProcessRunner(), ".");
 
     this.views = new Map(Object.entries(views).map(([key, results]) => [key, [...results]]));
-    this.publishes = new Map(Object.entries(publishes));
+    this.publishes = new Map(Object.entries(publishes).map(([name, results]) => [name, Array.isArray(results) ? [...results] : [results]]));
   }
 
   public static found(output: string): ProcessResult {
@@ -38,6 +41,8 @@ export class FakeNpm extends Npm {
   public override async publishAsync(archivePath: string, tag: string, access: string, registry: string): Promise<ProcessResult> {
     this.calls.push(`publish ${path.basename(archivePath)} ${tag} ${access} ${registry}`);
 
-    return this.publishes.get(path.basename(archivePath)) ?? new ProcessResult(0, "", "");
+    const results = this.publishes.get(path.basename(archivePath)) ?? [];
+
+    return (results.length > 1 ? results.shift() : results[0]) ?? new ProcessResult(0, "", "");
   }
 }

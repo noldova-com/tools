@@ -175,6 +175,8 @@ export class Resources {
   public static readonly progressFailed: string = " Failed.";
   public static readonly pruneStepName: string = "prune";
   public static readonly pruneStepUsage: string = "<version> <commit> <scope> <registry> <keep-versions>";
+  public static readonly publishAgainMilliseconds: number = 30_000;
+  public static readonly publishAttempts: number = 4;
   public static readonly publishConfigField: string = "publishConfig";
   public static readonly publishRetryMilliseconds: number = 10_000;
   public static readonly publishStepName: string = "publish";
@@ -200,6 +202,7 @@ export class Resources {
   public static readonly tarballListingStart: string = "npm notice Tarball Contents";
   public static readonly tarballListingEndPattern: RegExp = /^npm notice total files: \d+$/;
   public static readonly testsFolderName: string = "tests";
+  public static readonly transparencyLogFailurePattern: RegExp = /^npm error code TLOG_CREATE_ENTRY_ERROR$/m;
   public static readonly trackedFilesMissing: string = "Git lists no tracked file in this folder; run this step in a clone's checkout.";
   public static readonly unchangedStepName: string = "unchanged";
   public static readonly unchangedStepUsage: string = "";

@@ -21,6 +21,8 @@ export class PublishStepTests {
   private static readonly REGISTRY: string = "https://registry.example/";
   private static readonly NIGHTLY: string = "0.0.5-nightly.20261101";
   private static readonly COMMIT: string = "0000000000000000000000000000000000000000";
+  private static readonly TRANSPARENCY_LOG_FAILED: ProcessResult =
+    new ProcessResult(1, "", "npm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (500) unexpected result from transparency log\n");
   private static readonly PACKAGES: Readonly<Record<string, string>> = {
     "src/noldova.a/package.json": "{ \"name\": \"@noldova/a\", \"version\": \"__VERSION__\" }",
     "src/noldova.b/package.json": "{ \"name\": \"@noldova/b\", \"version\": \"__VERSION__\" }"
@@ -239,6 +241,48 @@ export class PublishStepTests {
   }
 
   @TestMethod
+  public async publishesAgainWhenSigstoresTransparencyLogFailsAndGoesOnOnceItTakesTheEntryAsync(): Promise<void> {
+    using repository = GitRepositoryFixture.create();
+    const commit = repository.commit(PublishStepTests.PACKAGES);
+    const folder = PublishStepTests.packArchives(repository);
+    const npm = new FakeNpm(
+      {
+        "@noldova/a@0.0.4 dist.integrity": [FakeNpm.NOT_FOUND, FakeNpm.found(PublishStepTests.integrityOf(folder, "noldova-a-0.0.4.tgz"))],
+        "@noldova/b@0.0.4 dist.integrity": [FakeNpm.NOT_FOUND, FakeNpm.found(PublishStepTests.integrityOf(folder, "noldova-b-0.0.4.tgz"))]
+      },
+      { "noldova-a-0.0.4.tgz": [PublishStepTests.TRANSPARENCY_LOG_FAILED, PublishStepTests.TRANSPARENCY_LOG_FAILED, new ProcessResult(0, "", "")] });
+
+    const values = [folder, "0.0.4", commit, "@noldova", PublishStepTests.REGISTRY, "public"];
+
+    const result = await PublishStepTests.createStep(repository.directory, npm).runAsync(values);
+
+    Assert.isTrue(result.isSuccessful, result.message);
+    Assert.areEqual("@noldova/a@0.0.4 published.\n@noldova/b@0.0.4 published.", result.message);
+    Assert.areEqual(
+      ["a", "a", "a", "b"].map(t => `publish noldova-${t}-0.0.4.tgz latest public https://registry.example/`).join("\n"),
+      npm.calls.filter(t => t.startsWith("publish ")).join("\n"));
+  }
+
+  @TestMethod
+  public async stopsAtAPublishWhoseTransparencyLogEntryFailsEveryAttemptAsync(): Promise<void> {
+    using repository = GitRepositoryFixture.create();
+    const commit = repository.commit(PublishStepTests.PACKAGES);
+    const folder = PublishStepTests.packArchives(repository);
+    const npm = new FakeNpm({}, { "noldova-a-0.0.4.tgz": PublishStepTests.TRANSPARENCY_LOG_FAILED });
+
+    const values = [folder, "0.0.4", commit, "@noldova", PublishStepTests.REGISTRY, "public"];
+
+    const result = await PublishStepTests.createStep(repository.directory, npm).runAsync(values);
+
+    Assert.isFalse(result.isSuccessful);
+    Assert.areEqual(
+      "@noldova/a@0.0.4: npm publish exited with code 1: npm error code TLOG_CREATE_ENTRY_ERROR; " +
+      "npm error error creating tlog entry - (500) unexpected result from transparency log",
+      result.message);
+    Assert.areEqual(4, npm.calls.filter(t => t.startsWith("publish ")).length);
+  }
+
+  @TestMethod
   public async publishesNothingAfterAFailedPublishAsync(): Promise<void> {
     using repository = GitRepositoryFixture.create();
     const commit = repository.commit(PublishStepTests.PACKAGES);
@@ -370,7 +414,7 @@ export class PublishStepTests {
   }
 
   private static createStep(directory: string, npm: Npm, waitMilliseconds: number = 0): PublishStep {
-    return new PublishStep(PublishStepTests.createArchiveStep(directory), npm, waitMilliseconds, 1);
+    return new PublishStep(PublishStepTests.createArchiveStep(directory), npm, waitMilliseconds, 1, 1);
   }
 
   private static createArchiveStep(directory: string): ArchiveStep {

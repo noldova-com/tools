@@ -14,6 +14,7 @@ import "@noldova/context.core";
 
 import type { IStep } from "../interfaces/i-step.js";
 import type { PackageArchive } from "../models/package-archive.js";
+import type { ProcessResult } from "../models/process-result.js";
 import { StepResult } from "../models/step-result.js";
 import { Version } from "../models/version.js";
 import { Resources } from "../resources.js";
@@ -25,15 +26,22 @@ export class PublishStep implements IStep {
   private readonly npm: Npm;
   private readonly waitMilliseconds: number;
   private readonly retryMilliseconds: number;
+  private readonly againMilliseconds: number;
 
   public readonly name: string = Resources.publishStepName;
   public readonly usage: string = Resources.publishStepUsage;
 
-  public constructor(archiveStep: ArchiveStep, npm: Npm, waitMilliseconds: number = Resources.publishWaitMilliseconds, retryMilliseconds: number = Resources.publishRetryMilliseconds) {
+  public constructor(
+    archiveStep: ArchiveStep,
+    npm: Npm,
+    waitMilliseconds: number = Resources.publishWaitMilliseconds,
+    retryMilliseconds: number = Resources.publishRetryMilliseconds,
+    againMilliseconds: number = Resources.publishAgainMilliseconds) {
     this.archiveStep = archiveStep;
     this.npm = npm;
     this.waitMilliseconds = waitMilliseconds;
     this.retryMilliseconds = retryMilliseconds;
+    this.againMilliseconds = againMilliseconds;
   }
 
   public async runAsync(values: readonly string[]): Promise<StepResult> {
@@ -77,7 +85,7 @@ export class PublishStep implements IStep {
 
     const published: PackageArchive[] = [];
     for (const archive of pending) {
-      const result = await this.npm.publishAsync(archive.filePath, tag, access, registry);
+      const result = await this.publishAsync(archive, tag, access, registry);
       if (!result.isSuccessful) {
         findings.push(Resources.formatNpmFailed(Resources.formatSpecifier(archive.packageName, version), Resources.npmPublishValues, result.exitCode, PublishStep.removeTarballListing(result.errorOutput)));
         break;
@@ -98,6 +106,18 @@ export class PublishStep implements IStep {
     const message = [...reports, ...findings].join(Resources.lineSeparator);
 
     return findings.length > 0 ? StepResult.failed(message) : StepResult.succeeded(message);
+  }
+
+  // A provenance publish writes its signature to Sigstore's transparency log before it uploads the archive, so when the log fails the registry has
+  // nothing yet, and the publish runs again, a little later each time, up to the attempts the resources give.
+  private async publishAsync(archive: PackageArchive, tag: string, access: string, registry: string): Promise<ProcessResult> {
+    let result = await this.npm.publishAsync(archive.filePath, tag, access, registry);
+    for (let attempt = 1; attempt < Resources.publishAttempts && Resources.transparencyLogFailurePattern.test(result.errorOutput); attempt++) {
+      await delayAsync(this.againMilliseconds * attempt);
+      result = await this.npm.publishAsync(archive.filePath, tag, access, registry);
+    }
+
+    return result;
   }
 
   private async checkNewerAsync(packageName: string, version: string, tags: readonly string[], registry: string): Promise<string | null> {
