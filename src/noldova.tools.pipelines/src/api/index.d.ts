@@ -2195,8 +2195,9 @@ export declare class ArchiveStep implements IStep {
  * The step that publishes a release's archives:
  * `publish <folder> <version> <commit> <scope> <registry> <access>`. It runs
  * {@link ArchiveStep}'s checks first, except the build's copies, then
- * publishes each package whose version the registry doesn't have and waits
- * until the registry serves each version it published with the same archive.
+ * publishes each package whose version the registry doesn't have, again when
+ * Sigstore's transparency log fails it, and waits until the registry serves
+ * each version it published with the same archive.
  */
 export declare class PublishStep implements IStep {
   /**
@@ -2220,6 +2221,9 @@ export declare class PublishStep implements IStep {
    * default.
    * @param retryMilliseconds How long the step waits between two reads of
    * the registry while it waits; 10 seconds by default.
+   * @param againMilliseconds How long the step waits before it runs a publish
+   * that failed on Sigstore's transparency log again, times the attempts so
+   * far; 30 seconds by default, so 30, 60 and 90 seconds over four attempts.
    * @example
    * ```ts
    * import { ArchiveStep, Git, Npm, ProcessRunner, PublishStep, Tar } from "@noldova/tools.pipelines";
@@ -2230,7 +2234,7 @@ export declare class PublishStep implements IStep {
    * step.name; // "publish"
    * ```
    */
-  public constructor(archiveStep: ArchiveStep, npm: Npm, waitMilliseconds?: number, retryMilliseconds?: number);
+  public constructor(archiveStep: ArchiveStep, npm: Npm, waitMilliseconds?: number, retryMilliseconds?: number, againMilliseconds?: number);
 
   /**
    * Publishes the release's archives.
