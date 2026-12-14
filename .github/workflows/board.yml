@@ -1,0 +1,21 @@
+# @license
+# Copyright (c) Noldova.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+name: Board
+
+# Puts each new, reopened or transferred issue on the organization's board.
+on:
+  issues:
+    types: [opened, reopened, transferred]
+
+permissions: {}
+
+jobs:
+  board:
+    name: Board
+    uses: noldova-com/.github/.github/workflows/add-to-board.yml@c007c4dd068169c2b3125f6aad19d8558ae93893
+    secrets:
+      board-token: ${{ secrets.ADD_TO_BOARD_TOKEN }}
