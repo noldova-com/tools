@@ -72,8 +72,8 @@ We measured the whole file without coverage on our test machines. Each median co
 
 The tests compare real Git commits and load TypeScript to distinguish repository interfaces from external options.
 The shape examples share one TypeScript program. Malformed source and package declarations need a separate program because syntax errors stop the check before shape analysis.
-The slowest test, `namesSyntaxErrorsInSourceAndPackageDeclarationsWithoutTheCallersCompilerAsync`, took 3.139 s with coverage in the [hosted Linux run](https://github.com/noldova-com/tools/actions/runs/51052082118/job/157626544927).
-The 30 s hang limit is about 9.6 times that hosted time. The limit rises only when it falls under three times a hosted run's slowest test.
+This file's slowest test, `namesSyntaxErrorsInSourceAndPackageDeclarationsWithoutTheCallersCompilerAsync`, took 3.139 s with coverage in the [hosted Linux run](https://github.com/noldova-com/tools/actions/runs/51052082118/job/157626544927).
+The slowest test in that run, `relocksAFolderThatPinsTheDependentsOwnUnpublishedPackageAsync`, took 3.934 s. The 30 s hang limit is about 7.6 times that duration. The limit rises only when it falls under three times a hosted run's slowest test.
 Tests that need a checkout, a git repository or a clone of their own, such as those that use `git-repository.fixture.ts` and `git-clone.fixture.ts`, make it in a new folder under the system's temporary folder, outside `_build`, so that git never takes it for part of this checkout, and remove the folder when they end.
 
 ## Releases
