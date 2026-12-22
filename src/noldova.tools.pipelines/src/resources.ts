@@ -326,7 +326,7 @@ export class Resources {
   public static readonly typeScriptManifestPath: string = "typescript/package.json";
   public static readonly shapesStepName: string = "shapes";
   public static readonly shapesStepUsage: string = "<base> <head>";
-  public static readonly shapesCompilerVersion: string = "6.0.3";
+  public static readonly packageDeclaration: RegExp = /(?:^|.*\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//u;
   public static readonly scriptPatterns: readonly string[] = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"];
   public static readonly anonymousType: string = "Replace this anonymous object type with a named class.";
   public static readonly tupleType: string = "Replace this tuple with a named class and give each field a name.";
@@ -476,8 +476,9 @@ export class Resources {
     return `Commit ${commit} is not in this repository.`;
   }
 
-  public static formatUnsupportedCompiler(version: string): string {
-    return `The shapes check supports TypeScript ${Resources.shapesCompilerVersion}. This checkout uses ${version}. Update the check before changing compilers.`;
+  public static formatShapeSyntaxError(file: string, line: number, code: number, dependency: string | undefined): string {
+    const subject = dependency ? `a declaration from package ${dependency}` : "this file";
+    return `${file}:${line}: TypeScript 6.0.3 cannot parse ${subject} (TS${code}).`;
   }
 
   public static formatShapesChecked(count: number): string {

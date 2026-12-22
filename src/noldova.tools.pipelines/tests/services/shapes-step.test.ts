@@ -7,7 +7,6 @@
  */
 
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
@@ -32,17 +31,20 @@ export class ShapesStepTests {
   }
 
   @TestMethod
-  public async rejectsAMissingOrUnsupportedCompilerEvenOnAnEmptyDiffAsync(): Promise<void> {
+  public async namesSyntaxErrorsInSourceAndPackageDeclarationsWithoutTheCallersCompilerAsync(): Promise<void> {
     using repository = GitRepositoryFixture.create();
-    const head = repository.commit({ "README.md": "hello" });
-    const step = ShapesStepTests.step(repository);
-    const missing = await step.runAsync([head, head]);
-    Assert.isFalse(missing.isSuccessful);
-    Assert.isTrue(missing.message.includes("typescript is not installed"));
-    repository.write({ "node_modules/typescript/package.json": '{"version":"7.0.2"}' });
-    const unsupported = await step.runAsync([head, head]);
-    Assert.isFalse(unsupported.isSuccessful);
-    Assert.isTrue(unsupported.message.includes("supports TypeScript 6.0.3. This checkout uses 7.0.2"));
+    const base = repository.commit({ "README.md": "hello" });
+    const head = repository.commit({
+      "bad.ts": "export const value = ;",
+      "uses.ts": "import type { Item } from '@example/items';"
+    });
+    repository.write({ "node_modules/@example/items/index.d.ts": "export type Item = ;" });
+    const result = await ShapesStepTests.step(repository).runAsync([base, head]);
+    Assert.isFalse(result.isSuccessful);
+    Assert.isTrue(result.message.includes("bad.ts:1: TypeScript 6.0.3 cannot parse this file (TS1109)."), result.message);
+    Assert.isTrue(result.message.includes("node_modules/@example/items/index.d.ts:1: TypeScript 6.0.3 cannot parse a declaration from package @example/items (TS1110)."),
+      result.message);
+    Assert.isFalse(result.message.includes("uses.ts:"));
   }
 
   @TestMethod
@@ -90,7 +92,7 @@ export class ShapesStepTests {
         "} }"
       ].join("\n")
     });
-    ShapesStepTests.install(repository);
+    repository.write({ "node_modules/typescript/package.json": '{"version":"7.0.2"}' });
     repository.write({ "node_modules/outside/index.d.ts": "export interface Options { once: boolean }" });
     fs.renameSync(path.join(repository.directory, "gone.ts"), path.join(repository.directory, "elsewhere.ts"));
     const step = ShapesStepTests.step(repository);
@@ -161,13 +163,6 @@ export class ShapesStepTests {
       "  return JSON.stringify([nested(), helper(), expected, sent, { keyed }]);",
       "} }"
     ].join("\n");
-  }
-
-  private static install(repository: GitRepositoryFixture): void {
-    const modules = path.join(repository.directory, "node_modules");
-    fs.mkdirSync(modules);
-    const compiler = path.dirname(createRequire(import.meta.url).resolve("typescript6/package.json"));
-    fs.symlinkSync(compiler, path.join(modules, "typescript"), "junction");
   }
 
   private static step(repository: GitRepositoryFixture): ShapesStep {

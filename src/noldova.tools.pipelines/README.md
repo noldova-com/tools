@@ -264,8 +264,9 @@ result.message; // "The checkout has no changed or untracked file."
 `shapes <base> <head>` takes two full commit IDs available in the checkout.
 For a pull request's merge commit, use its first parent as the base.
 For a branch head, use the merge base of the target branch and the head, as printed by `git merge-base origin/main HEAD` when targeting main.
-Run it at the head commit, with the working files as committed and TypeScript 6.0.3 installed under the checkout's `node_modules`.
-The step fails if either commit or the compiler is missing, if the checkout has a different head or if the compiler version is unsupported.
+Run it at the head commit with the working files as committed and the repository’s dependencies installed for their declarations.
+The step uses its own TypeScript 6.0.3 and fails if either commit is missing or the checkout has a different head.
+A syntax error reports the file, line and TypeScript diagnostic code. A syntax error in an installed package’s declaration also names the package.
 
 The step reads Git's zero-context diff and checks added or replaced lines in JavaScript and TypeScript files.
 It reports a path, a one-based line and a suggested change for each finding.
@@ -277,7 +278,7 @@ Declarations in unchanged lines, including lines Git recognizes as moved with a 
 - For inferred returns the check recognizes records returned by a block-bodied array `map` callback into a local variable whose uses only read fields. A record passed on as a whole stays in review.
 
 The compiler reads the working tree. The check cannot prove every wire boundary or every inferred return and does not replace review.
-A repository moving to TypeScript 7 needs a compatible release of the check first.
+A repository using TypeScript 7 can run the check as long as the pinned parser can read the source and declarations.
 
 ### The reproducible step
 
