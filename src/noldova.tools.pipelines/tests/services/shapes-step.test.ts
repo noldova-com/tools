@@ -65,7 +65,9 @@ export class ShapesStepTests {
         "function addressOf(id: number): string { return String(id); }",
         "const create = () => new Files();",
         "const read = function () { return 1; };",
-        "const readValue: { value: number } = { value: 1 };"
+        "const readValue: { value: number } = { value: 1 };",
+        "const local: { [key: string]:",
+        "  { version: string } } = {};"
       ].join("\n"),
       "src/views.ts": [
         "import type { IView } from './view.js';",
@@ -95,10 +97,11 @@ export class ShapesStepTests {
     const result = await step.runAsync([base, head]);
     Assert.isFalse(result.isSuccessful);
     const lines = result.message.split("\n");
-    Assert.areEqual(17, lines.length, result.message);
+    Assert.areEqual(19, lines.length, result.message);
     for (const prefix of ["gone.ts:1: TypeScript could not read", "tests/status.ts:6: Use an instance of a named class implementing this interface.",
       "tests/runs.ts:2: Replace this tuple", "tests/runs.ts:3: Replace this anonymous", "tests/runs.ts:4: Move", "tests/runs.ts:5: Move",
-      "tests/runs.ts:6: Move", "tests/runs.ts:7: Replace", "src/views.ts:2: Use", "src/views.ts:4: Use", "src/views.ts:5: Use",
+      "tests/runs.ts:6: Move", "tests/runs.ts:7: Replace", "tests/runs.ts:8: Replace", "tests/runs.ts:9: Replace",
+      "src/views.ts:2: Use", "src/views.ts:4: Use", "src/views.ts:5: Use",
       "src/views.ts:6: Use", "src/views.ts:7: Use", "src/views.ts:8: Use", "src/views.ts:9: Use", "scripts/join.ts:2: Return", "scripts/join.ts:4: Return"])
       Assert.isTrue(lines.some(t => t.startsWith(prefix)), result.message);
     Assert.isTrue((await step.runAsync([head, head])).isSuccessful);
@@ -123,7 +126,10 @@ export class ShapesStepTests {
       "const record = <{ value: string }>JSON.parse('{}');",
       "const pair = JSON.parse('[]') as [string, number];",
       "const nested: { user: { id: string } } = JSON.parse('{}');",
-      "const rows: { id: number }[] = JSON.parse('[]');"
+      "const rows: { id: number }[] = JSON.parse('[]');",
+      "const lock = JSON.parse('{}') as { packages: { [name: string]: { version: string } } };",
+      "const packages: { [name: string]: { version: string } } = JSON.parse('{}');",
+      "const versions = JSON.parse('{}') as Record<string, { version: string }>;"
     ].join("\n");
   }
 

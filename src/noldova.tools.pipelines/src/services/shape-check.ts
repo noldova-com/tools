@@ -103,7 +103,7 @@ export class ShapeCheck {
   private isWireType(node: ts.Node): boolean {
     const compiler = this.compiler;
     let type = node;
-    while (compiler.isTypeNode(type.parent) || compiler.isPropertySignature(type.parent))
+    while (compiler.isTypeNode(type.parent) || compiler.isPropertySignature(type.parent) || compiler.isIndexSignatureDeclaration(type.parent))
       type = type.parent;
     const declaration = type.parent;
     const value = compiler.isAsExpression(declaration) || compiler.isTypeAssertionExpression(declaration)
