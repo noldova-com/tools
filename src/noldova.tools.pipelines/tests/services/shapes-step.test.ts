@@ -49,8 +49,16 @@ export class ShapesStepTests {
   public async namesTheChangedLineAndRemedyForEachShapeWithoutReportingOldCodeAsync(): Promise<void> {
     using repository = GitRepositoryFixture.create();
     const old = "function old(): void {}\n";
-    const base = repository.commit({ "tests/runs.ts": old, "src/view.ts": "export interface IView { active(): boolean }" });
+    const base = repository.commit({
+      "tests/runs.ts": old,
+      "src/view.ts": "export interface IView { active(): boolean }",
+      "src/noldova.storage/src/api/index.d.ts": "export interface IItem { readonly size: number }"
+    });
     const head = repository.commit({
+      "gone.ts": "export {};",
+      "tests/status.ts": ShapesStepTests.siblingAndExternalOptions(),
+      "body.ts": ShapesStepTests.wireTypes(),
+      "tests/options.ts": ShapesStepTests.uncertainReturnsAndHelpers(),
       "tests/runs.ts": old + [
         "const runs: (readonly [number, number | null, string | null, string])[] = [];",
         "class Files { folders(): { readonly data: string; readonly work: string } { throw Error(); } }",
@@ -65,6 +73,10 @@ export class ShapesStepTests {
         "class Factory {",
         "  create(): IView | null { return Math.random() ? { active: () => false } : null; }",
         "  read(): Promise<IView> { return Promise.resolve({ active: () => true }); }",
+        "  async readAsync(): Promise<IView> { return { active: () => true }; }",
+        "  arrow = async (): Promise<IView> => ({ active: () => false });",
+        "  wait() { return new Promise<IView>(resolve => resolve({ active: () => true })); }",
+        "  value(): IView | string { return { active: () => false }; }",
         "}"
       ].join("\n"),
       "scripts/join.ts": [
@@ -77,64 +89,46 @@ export class ShapesStepTests {
       ].join("\n")
     });
     ShapesStepTests.install(repository);
-    const result = await ShapesStepTests.step(repository).runAsync([base, head]);
+    repository.write({ "node_modules/outside/index.d.ts": "export interface Options { once: boolean }" });
+    fs.renameSync(path.join(repository.directory, "gone.ts"), path.join(repository.directory, "elsewhere.ts"));
+    const step = ShapesStepTests.step(repository);
+    const result = await step.runAsync([base, head]);
     Assert.isFalse(result.isSuccessful);
     const lines = result.message.split("\n");
-    Assert.areEqual(11, lines.length, result.message);
-    for (const prefix of ["tests/runs.ts:2: Replace this tuple", "tests/runs.ts:3: Replace this anonymous", "tests/runs.ts:4: Move", "tests/runs.ts:5: Move",
-      "tests/runs.ts:6: Move", "tests/runs.ts:7: Replace", "src/views.ts:2: Use", "src/views.ts:4: Use", "src/views.ts:5: Use", "scripts/join.ts:2: Return", "scripts/join.ts:4: Return"])
+    Assert.areEqual(17, lines.length, result.message);
+    for (const prefix of ["gone.ts:1: TypeScript could not read", "tests/status.ts:6: Use an instance of a named class implementing this interface.",
+      "tests/runs.ts:2: Replace this tuple", "tests/runs.ts:3: Replace this anonymous", "tests/runs.ts:4: Move", "tests/runs.ts:5: Move",
+      "tests/runs.ts:6: Move", "tests/runs.ts:7: Replace", "src/views.ts:2: Use", "src/views.ts:4: Use", "src/views.ts:5: Use",
+      "src/views.ts:6: Use", "src/views.ts:7: Use", "src/views.ts:8: Use", "src/views.ts:9: Use", "scripts/join.ts:2: Return", "scripts/join.ts:4: Return"])
       Assert.isTrue(lines.some(t => t.startsWith(prefix)), result.message);
+    Assert.isTrue((await step.runAsync([head, head])).isSuccessful);
   }
 
-  @TestMethod
-  public async checksSiblingPackageDeclarationsAndLeavesExternalOptionsAloneAsync(): Promise<void> {
-    using repository = GitRepositoryFixture.create();
-    const base = repository.commit({
-      "src/noldova.storage/src/api/index.d.ts": "export interface IItem { readonly size: number }"
-    });
-    const head = repository.commit({ "tests/status.ts": [
+  private static siblingAndExternalOptions(): string {
+    return [
       "import type { IItem } from '@noldova/storage';",
       "import type { Options } from 'outside';",
       "const options: Options = { once: true };",
+      "type Choice = IItem | Options;",
+      "const mixed: Choice = { once: false };",
       "class Store { read(): Promise<IItem> { return Promise.resolve({ size: 1 }); } }"
-    ].join("\n") });
-    ShapesStepTests.install(repository);
-    repository.write({ "node_modules/outside/index.d.ts": "export interface Options { once: boolean }" });
-    const result = await ShapesStepTests.step(repository).runAsync([base, head]);
-    Assert.isFalse(result.isSuccessful);
-    Assert.areEqual("tests/status.ts:4: Use an instance of a named class implementing this interface.", result.message);
+    ].join("\n");
   }
 
-  @TestMethod
-  public async reportsMissingChangedFilesAsync(): Promise<void> {
-    using repository = GitRepositoryFixture.create();
-    const base = repository.commit({ "README.md": "test" });
-    const head = repository.commit({ "gone.ts": "export {};" });
-    ShapesStepTests.install(repository);
-    fs.renameSync(path.join(repository.directory, "gone.ts"), path.join(repository.directory, "elsewhere.ts"));
-    const result = await ShapesStepTests.step(repository).runAsync([base, head]);
-    Assert.isFalse(result.isSuccessful);
-    Assert.isTrue(result.message.startsWith("gone.ts:1: TypeScript could not read"));
-  }
-
-  @TestMethod
-  public async allowsJsonParseAtTheWireBoundaryAsync(): Promise<void> {
-    using repository = GitRepositoryFixture.create();
-    const base = repository.commit({ "README.md": "test" });
-    const head = repository.commit({ "body.ts": [
+  private static wireTypes(): string {
+    return [
       "const body: { readonly resource_url: string } | null = Math.random() ? JSON.parse('{}') : null;",
-      "const parsed: { id: number } = JSON.parse('{}');"
-    ].join("\n") });
-    ShapesStepTests.install(repository);
-    const result = await ShapesStepTests.step(repository).runAsync([base, head]);
-    Assert.isTrue(result.isSuccessful, result.message);
+      "const parsed: { id: number } = JSON.parse('{}');",
+      "const manifest = JSON.parse('{}') as { version: string };",
+      "const record = <{ value: string }>JSON.parse('{}');",
+      "const pair = JSON.parse('[]') as [string, number];",
+      "const nested: { user: { id: string } } = JSON.parse('{}');",
+      "const rows: { id: number }[] = JSON.parse('[]');"
+    ].join("\n");
   }
 
-  @TestMethod
-  public async leavesWireValuesOutsideOptionsNestedHelpersAndUncertainReturnsToReviewAsync(): Promise<void> {
-    using repository = GitRepositoryFixture.create();
-    const base = repository.commit({ "README.md": "test" });
-    const head = repository.commit({ "tests/options.ts": [
+  private static uncertainReturnsAndHelpers(): string {
+    return [
       "interface ISubscriptionJson { readonly id: string; readonly resource_url: string }",
       "const reply: ISubscriptionJson = { id: '1', resource_url: 'path' };",
       "const records: ISubscriptionJson[] = [{ ...reply, id: '2' }];",
@@ -160,10 +154,7 @@ export class ShapesStepTests {
       "  keyed.map(({row}) => row);",
       "  return JSON.stringify([nested(), helper(), expected, sent, { keyed }]);",
       "} }"
-    ].join("\n") });
-    ShapesStepTests.install(repository);
-    const result = await ShapesStepTests.step(repository).runAsync([base, head]);
-    Assert.isTrue(result.isSuccessful, result.message);
+    ].join("\n");
   }
 
   private static install(repository: GitRepositoryFixture): void {

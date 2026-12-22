@@ -3454,6 +3454,8 @@ export declare class ShapesStep implements IStep {
 
   /**
    * Compares the two commits and checks the changed lines in the checkout.
+   * For a pull request's merge commit, use its first parent as the base.
+   * For a branch head, use its merge base with the target branch.
    * @param values The full commit IDs of the base and head in that order.
    * @returns A failed step for invalid inputs, a missing or unsupported compiler
    * or a finding, with the path, line and proposed change for each finding.

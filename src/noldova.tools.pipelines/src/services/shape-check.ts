@@ -22,6 +22,8 @@ export class ShapeCheck {
   }
 
   public inspect(lines: ReadonlyMap<string, ReadonlySet<number>>): readonly string[] {
+    if (lines.size === 0)
+      return [];
     const compiler = this.compiler;
     const declaration = path.join(this.root, Resources.packagesFolderPath, Resources.packageNamePrefix + "*", Resources.declarationFilePath);
     const program = compiler.createProgram([...lines.keys()].map(t => path.join(this.root, t)), {
@@ -67,23 +69,27 @@ export class ShapeCheck {
       return null;
 
     const expected = checker.getContextualType(node);
-    if (this.isOwnInterface(expected))
+    if (this.isOwnInterface(expected, checker))
       return Resources.interfaceValue;
     const call = node.parent;
     if (compiler.isCallExpression(call) && call.expression.getText() === "Promise.resolve") {
       const result = checker.getContextualType(call);
-      if (result && this.isOwnInterface(checker.getAwaitedType(result)))
+      if (result && this.isOwnInterface(checker.getAwaitedType(result), checker))
         return Resources.interfaceValue;
     }
     return this.isInternalRecord(node, checker) ? Resources.inferredRecord : null;
   }
 
-  private isOwnInterface(type: ts.Type | undefined): boolean {
+  private isOwnInterface(type: ts.Type | undefined, checker: ts.TypeChecker): boolean {
     if (Object.isUndefined(type))
       return false;
     if (type.isUnion()) {
-      const alternatives = type.types.filter(t => !(t.flags & (this.compiler.TypeFlags.Null | this.compiler.TypeFlags.Undefined)));
-      return alternatives.length > 0 && alternatives.every(t => this.isOwnInterface(t));
+      const flags = this.compiler.TypeFlags;
+      const primitives = flags.Null | flags.Undefined | flags.Void | flags.StringLike | flags.NumberLike | flags.BooleanLike
+        | flags.BigIntLike | flags.ESSymbolLike;
+      const promiseLike = checker.resolveName("PromiseLike", undefined, this.compiler.SymbolFlags.Type, false);
+      const alternatives = type.types.filter(t => !(t.flags & primitives) && (!promiseLike || t.getSymbol() !== promiseLike));
+      return alternatives.length > 0 && alternatives.every(t => this.isOwnInterface(t, checker));
     }
     const symbol = type.getSymbol();
     if (Object.isUndefined(symbol) || /Json$/iu.test(symbol.name))
@@ -96,11 +102,14 @@ export class ShapeCheck {
 
   private isWireType(node: ts.Node): boolean {
     const compiler = this.compiler;
-    const type = compiler.isUnionTypeNode(node.parent) ? node.parent : node;
+    let type = node;
+    while (compiler.isTypeNode(type.parent) || compiler.isPropertySignature(type.parent))
+      type = type.parent;
     const declaration = type.parent;
-    if (!compiler.isVariableDeclaration(declaration) || Object.isUndefined(declaration.initializer))
+    const value = compiler.isAsExpression(declaration) || compiler.isTypeAssertionExpression(declaration)
+      ? declaration.expression : compiler.isVariableDeclaration(declaration) ? declaration.initializer : undefined;
+    if (Object.isUndefined(value))
       return false;
-    const value = declaration.initializer;
     const result = compiler.isConditionalExpression(value) ? value.whenTrue : value;
     return compiler.isCallExpression(result) && result.expression.getText() === "JSON.parse";
   }

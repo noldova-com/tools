@@ -63,8 +63,10 @@ The coverage gate has no exclusions: every line, branch and function of both pac
 One test pauses for a fixed time: `stopsAProgramThatRunsLongerThanItsTimeAsync` in `src/noldova.tools.pipelines/tests/services/process-runner.test.ts` starts a program that would run for a minute and waits half a second for the timeout under test to stop it.
 `build.json`'s `testTimeoutMilliseconds`, the suite's hang limit, is 30000: a test that reaches it fails, named with what it waited for.
 The `test` step of the pinned tool runs every test under it and then prints the ten slowest; tools' own checks read it since `.pipelines` moved to 0.0.22.
-The slowest test is `movesAPinThatNeedsTheOldVersionOfAMovedPackageToTheVersionThatNeedsTheNewOneAsync` in `src/noldova.tools.pipelines/tests/services/dependents-step-npm.test.ts`: 3.83 s in `main`'s first run on 0.0.22, whose 930 tests took 24.78 s on the GitHub-hosted Linux runner, 3.34 to 5.27 s in the two hosted runs of the pull request that moved `.pipelines` to 0.0.22, and at most 3.55 s in four whole-suite runs on a Linux test machine.
-30000 ms is about 7.8 times `main`'s slowest test and 5.7 times the slowest hosted one; the limit rises only when it falls under three times a hosted run's slowest test.
+In [the first hosted Linux run of the shapes check](https://github.com/noldova-com/tools/actions/runs/50968975299/job/157349462367), the slowest test loaded TypeScript to check JSON parsing in 6.31 s with coverage. Checking sibling packages separately took another 3.77 s.
+The examples in `src/noldova.tools.pipelines/tests/services/shapes-step.test.ts` now share one Git comparison and one TypeScript program.
+On a Linux test machine the file took 738, 757 and 787 ms without coverage (median 757 ms). In the full suite with coverage, its slowest test took 2.98 s.
+The 30 s hang limit is about 4.8 times the earlier hosted time of 6.31 s. The limit rises only when it falls under three times a hosted run's slowest test.
 Tests that need a checkout, a git repository or a clone of their own, such as those that use `git-repository.fixture.ts` and `git-clone.fixture.ts`, make it in a new folder under the system's temporary folder, outside `_build`, so that git never takes it for part of this checkout, and remove the folder when they end.
 
 ## Releases

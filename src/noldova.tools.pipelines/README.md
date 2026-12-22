@@ -262,6 +262,8 @@ result.message; // "The checkout has no changed or untracked file."
 ### The shapes step
 
 `shapes <base> <head>` takes two full commit IDs available in the checkout.
+For a pull request's merge commit, use its first parent as the base.
+For a branch head, use the merge base of the target branch and the head, as printed by `git merge-base origin/main HEAD` when targeting main.
 Run it at the head commit, with the working files as committed and TypeScript 6.0.3 installed under the checkout's `node_modules`.
 The step fails if either commit or the compiler is missing, if the checkout has a different head or if the compiler version is unsupported.
 
@@ -269,7 +271,7 @@ The step reads Git's zero-context diff and checks added or replaced lines in Jav
 It reports a path, a one-based line and a suggested change for each finding.
 Declarations in unchanged lines, including lines Git recognizes as moved with a renamed file, stay out of the report.
 
-- Use named classes for anonymous object and tuple types. The check recognizes direct `JSON.parse` initializers at a wire boundary.
+- Use named classes for anonymous object and tuple types. At a wire boundary, the check allows annotations and type assertions on `JSON.parse` results, including nested records and arrays.
 - Move file-level function declarations and variables initialized with functions into the class that owns the behavior. Nested test functions stay in review.
 - Construct a named implementation when an object literal has a contextual interface declared inside the repository. The check resolves sibling `@noldova/*` packages through `src/noldova.*/src/api/index.d.ts` and leaves external options and interfaces ending in `Json` alone.
 - For inferred returns the check recognizes records returned by a block-bodied array `map` callback into a local variable whose uses only read fields. A record passed on as a whole stays in review.
