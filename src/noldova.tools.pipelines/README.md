@@ -1,7 +1,7 @@
 # @noldova/tools.pipelines
 
 The steps of a build and release pipeline that work the same on any host.
-This version holds the version model the steps share, the command-line base a host builds its command line on, and the steps: `source`, `archive`, `publish`, `nightly`, `prune`, `tag`, `toolchain`, `line-endings`, `unchanged`, `reproducible`, `dependents`, `pins`, and `installed`, `build` and `test`, which build and test a repository's packages.
+This version holds the version model the steps share, the command-line base a host builds its command line on, and the steps: `source`, `archive`, `publish`, `nightly`, `prune`, `tag`, `toolchain`, `line-endings`, `unchanged`, `shapes`, `reproducible`, `dependents`, `pins`, and `installed`, `build` and `test`, which build and test a repository's packages.
 
 ## Install
 
@@ -258,6 +258,24 @@ import { Git, ProcessRunner, UnchangedStep } from "@noldova/tools.pipelines";
 const result = await new UnchangedStep(new Git(new ProcessRunner(), process.cwd())).runAsync([]);
 result.message; // "The checkout has no changed or untracked file."
 ```
+
+### The shapes step
+
+`shapes <base> <head>` takes two full commit IDs available in the checkout.
+Run it at the head commit, with the working files as committed and TypeScript 6.0.3 installed under the checkout's `node_modules`.
+The step fails if either commit or the compiler is missing, if the checkout has a different head or if the compiler version is unsupported.
+
+The step reads Git's zero-context diff and checks added or replaced lines in JavaScript and TypeScript files.
+It reports a path, a one-based line and a suggested change for each finding.
+Declarations in unchanged lines, including lines Git recognizes as moved with a renamed file, stay out of the report.
+
+- Use named classes for anonymous object and tuple types. The check recognizes direct `JSON.parse` initializers at a wire boundary.
+- Move file-level function declarations and variables initialized with functions into the class that owns the behavior. Nested test functions stay in review.
+- Construct a named implementation when an object literal has a contextual interface declared inside the repository. The check resolves sibling `@noldova/*` packages through `src/noldova.*/src/api/index.d.ts` and leaves external options and interfaces ending in `Json` alone.
+- For inferred returns the check recognizes records returned by a block-bodied array `map` callback into a local variable whose uses only read fields. A record passed on as a whole stays in review.
+
+The compiler reads the working tree. The check cannot prove every wire boundary or every inferred return and does not replace review.
+A repository moving to TypeScript 7 needs a compatible release of the check first.
 
 ### The reproducible step
 

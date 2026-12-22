@@ -35,6 +35,7 @@ A job installs the package at an exact version, without install scripts, and cal
 | `toolchain` | `<node-version> [<npm-version>]` |
 | `line-endings` | none |
 | `unchanged` | none |
+| `shapes` | `<base> <head>` |
 | `reproducible` | `<folder>` |
 | `dependents` | `<version> <commit>` |
 | `pins` | `<version> <commit>` |

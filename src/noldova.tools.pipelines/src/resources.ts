@@ -80,6 +80,15 @@ export class Resources {
   public static readonly gitLineEndingsPrefix: string = "i/";
   public static readonly gitLineEndingsSeparator: RegExp = /\s+/;
   public static readonly gitListChangesValues: readonly string[] = ["status", "--porcelain"];
+  public static readonly gitChangedLinesValues: readonly string[] = ["diff", "--raw", "-z", "--patch", "--no-color", "--no-ext-diff", "--no-textconv",
+    "--unified=0", "--inter-hunk-context=0", "--find-renames", "--diff-filter=AMR", "--end-of-options"];
+  public static readonly gitPatchSeparator: string = "\0\0";
+  public static readonly gitPatchFile: RegExp = /^diff --git /mu;
+  public static readonly gitPatchEntry: RegExp = /:\d+ \d+ [\da-f]+ [\da-f]+ (?:[AM]|R\d+\0[^\0]+)\0[^\0]+\0/gu;
+  public static readonly gitRegularFile: RegExp = /^:\d+ 100\d{3} /u;
+  public static readonly gitPatchInvalid: string = "Git returned different counts of file paths and patches.";
+  public static readonly gitPathSeparator: string = "--";
+  public static readonly gitHunk: RegExp = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gmu;
   public static readonly gitListFilesValues: readonly string[] = ["ls-tree", "-r", "-z", "--name-only", "--full-tree", "--end-of-options"];
   public static readonly gitListTrackedFilesValues: readonly string[] = ["ls-files", "-z", "--stage", "--eol"];
   public static readonly gitModeSeparator: string = " ";
@@ -315,6 +324,16 @@ export class Resources {
   public static readonly typeScriptCompileValues: readonly string[] = ["--pretty", "--project"];
   public static readonly typeScriptCompilerPath: string = "bin/tsc";
   public static readonly typeScriptManifestPath: string = "typescript/package.json";
+  public static readonly shapesStepName: string = "shapes";
+  public static readonly shapesStepUsage: string = "<base> <head>";
+  public static readonly shapesCompilerVersion: string = "6.0.3";
+  public static readonly scriptPatterns: readonly string[] = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"];
+  public static readonly anonymousType: string = "Replace this anonymous object type with a named class.";
+  public static readonly tupleType: string = "Replace this tuple with a named class and give each field a name.";
+  public static readonly freeFunction: string = "Move this file-level function to a method on the class that owns it.";
+  public static readonly interfaceValue: string = "Use an instance of a named class implementing this interface.";
+  public static readonly shapeFileMissing: string = "TypeScript could not read this file. Check the checkout against the head commit.";
+  public static readonly inferredRecord: string = "Return a named class instance for this internal record.";
   public static readonly typeScriptMissing: string = "typescript is not installed; the repository's devDependencies name it.";
   public static readonly versionFileMissing: string = "The checkout has no version.json, which holds the version to build.";
   public static readonly versionOption: string = "--version";
@@ -455,6 +474,14 @@ export class Resources {
 
   public static formatCommitMissing(commit: string): string {
     return `Commit ${commit} is not in this repository.`;
+  }
+
+  public static formatUnsupportedCompiler(version: string): string {
+    return `The shapes check supports TypeScript ${Resources.shapesCompilerVersion}. This checkout uses ${version}. Update the check before changing compilers.`;
+  }
+
+  public static formatShapesChecked(count: number): string {
+    return `Checked changed lines in ${count} files for unnamed shapes and free functions.`;
   }
 
   public static formatBranchMissing(branch: string): string {

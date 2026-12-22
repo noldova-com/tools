@@ -63,6 +63,35 @@ export class Git {
     return output.split(Resources.lineSeparator).filter(t => t.length > 0);
   }
 
+  public async changedLinesAsync(base: string, head: string, patterns: readonly string[]): Promise<ReadonlyMap<string, ReadonlySet<number>>> {
+    const output = await this.readAsync([...Resources.gitChangedLinesValues, base, head, Resources.gitPathSeparator, ...patterns]);
+    const changes = new Map<string, ReadonlySet<number>>();
+    if (output.length === 0)
+      return changes;
+    const separator = output.indexOf(Resources.gitPatchSeparator);
+    const entries = [...output.slice(0, separator + 1).matchAll(Resources.gitPatchEntry)];
+    const patches = output.slice(separator + Resources.gitPatchSeparator.length).split(Resources.gitPatchFile);
+    let index = 0;
+    for (const [entry] of entries) {
+      const patch = patches[++index];
+      if (Object.isUndefined(patch))
+        throw new ProcessException(Resources.gitProgram, Resources.gitPatchInvalid);
+      if (!Resources.gitRegularFile.test(entry))
+        continue;
+      const end = entry.length - 1;
+      const file = entry.slice(entry.lastIndexOf(Resources.gitFileSeparator, end - 1) + 1, end);
+      const lines = new Set<number>();
+      for (const [, start, count] of patch.matchAll(Resources.gitHunk))
+        for (let offset = 0; offset < Number(count ?? 1); offset++)
+          lines.add(Number(start) + offset);
+      if (lines.size > 0)
+        changes.set(file, lines);
+    }
+    if (index === 0 || index + 1 !== patches.length)
+      throw new ProcessException(Resources.gitProgram, Resources.gitPatchInvalid);
+    return changes;
+  }
+
   public async listTrackedFilesAsync(): Promise<readonly TrackedFile[]> {
     const output = await this.readAsync(Resources.gitListTrackedFilesValues);
 

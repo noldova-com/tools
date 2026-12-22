@@ -1362,6 +1362,22 @@ export declare class Git {
   public listChangesAsync(): Promise<readonly string[]>;
 
   /**
+   * Lists one-based line numbers added or replaced between two commits.
+   * Unchanged parts of renamed files, deletions and symbolic links are omitted.
+   * @param base The earlier commit.
+   * @param head The commit whose paths and line numbers to report.
+   * @param patterns Git pathspecs selecting the files to compare.
+   * @returns The changed lines keyed by repository-relative path.
+   * @example
+   * ```ts
+   * import { Git, ProcessRunner } from "@noldova/tools.pipelines";
+   * const git = new Git(new ProcessRunner(), process.cwd());
+   * const lines = await git.changedLinesAsync("HEAD^1", "HEAD", ["*.ts"]);
+   * ```
+   */
+  public changedLinesAsync(base: string, head: string, patterns: readonly string[]): Promise<ReadonlyMap<string, ReadonlySet<number>>>;
+
+  /**
    * Lists the files the index tracks in the working directory and the
    * folders inside it.
    *
@@ -3415,6 +3431,39 @@ export declare class TimingStep implements IStep {
    * @example
    * ```ts
    * (await step.runAsync([])).message; // "Every test file is within its time."
+   * ```
+   */
+  public runAsync(values: readonly string[]): Promise<StepResult>;
+}
+
+/**
+ * Checks added and replaced script lines for unnamed shapes and free functions.
+ * Uses the TypeScript compiler installed in the repository under inspection.
+ */
+export declare class ShapesStep implements IStep {
+  /** The command name, `shapes`. */
+  public readonly name: string;
+  /** The two commit arguments, `<base> <head>`. */
+  public readonly usage: string;
+
+  /**
+   * Creates a check for the repository at its checked-out head.
+   * @param git Git at the root of the checkout.
+   */
+  public constructor(git: Git);
+
+  /**
+   * Compares the two commits and checks the changed lines in the checkout.
+   * @param values The full commit IDs of the base and head in that order.
+   * @returns A failed step for invalid inputs, a missing or unsupported compiler
+   * or a finding, with the path, line and proposed change for each finding.
+   * @example
+   * ```ts
+   * import { Git, ProcessRunner, ShapesStep } from "@noldova/tools.pipelines";
+   * const git = new Git(new ProcessRunner(), process.cwd());
+   * const [base] = process.argv.slice(2);
+   * if (base)
+   *   console.log((await new ShapesStep(git).runAsync([base, await git.readHeadAsync()])).message);
    * ```
    */
   public runAsync(values: readonly string[]): Promise<StepResult>;

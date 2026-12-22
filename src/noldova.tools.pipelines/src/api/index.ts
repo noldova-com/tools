@@ -39,6 +39,7 @@ export { PruneStep } from "../services/prune-step.js";
 export { PublishStep } from "../services/publish-step.js";
 export { RelockStep } from "../services/relock-step.js";
 export { ReproducibleStep } from "../services/reproducible-step.js";
+export { ShapesStep } from "../services/shapes-step.js";
 export { SourceStep } from "../services/source-step.js";
 export { TagStep } from "../services/tag-step.js";
 export { Tar } from "../services/tar.js";
