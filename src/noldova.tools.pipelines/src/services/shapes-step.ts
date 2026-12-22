@@ -6,12 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
-
-import { JsonReader } from "@noldova/context.json";
-import type ts from "typescript6";
 
 import type { IStep } from "../interfaces/i-step.js";
 import { StepResult } from "../models/step-result.js";
@@ -44,13 +39,7 @@ export class ShapesStep implements IStep {
       return StepResult.failed(Resources.formatHeadDiffers(current, head));
 
     const root = path.resolve(this.git.workingDirectory);
-    const manifest = path.join(root, Resources.nodeModulesFolder, Resources.typeScriptManifestPath);
-    if (!fs.existsSync(manifest))
-      return StepResult.failed(Resources.typeScriptMissing);
-    const version = JsonReader.parse(await fs.promises.readFile(manifest, Resources.textEncoding), manifest).readString(Resources.versionField);
-    if (version !== Resources.shapesCompilerVersion)
-      return StepResult.failed(Resources.formatUnsupportedCompiler(version));
-    const compiler: typeof ts = createRequire(manifest)(path.dirname(manifest));
+    const { default: compiler } = await import("typescript6");
     const lines = await this.git.changedLinesAsync(base, head, Resources.scriptPatterns);
     const findings = new ShapeCheck(compiler, root).inspect(lines);
     return findings.length === 0 ? StepResult.succeeded(Resources.formatShapesChecked(lines.size)) : StepResult.failed(findings.join(Resources.lineSeparator));

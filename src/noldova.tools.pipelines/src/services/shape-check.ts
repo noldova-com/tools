@@ -31,6 +31,14 @@ export class ShapeCheck {
       paths: { [Resources.defaultPackageScope + "/*"]: [declaration] },
       module: compiler.ModuleKind.ESNext, moduleResolution: compiler.ModuleResolutionKind.Bundler
     });
+    const errors = program.getSourceFiles().flatMap(source => program.getSyntacticDiagnostics(source).map(error => {
+      const file = path.relative(this.root, source.fileName).split(path.sep).join("/");
+      const line = source.getLineAndCharacterOfPosition(error.start).line + 1;
+      const dependency = source.isDeclarationFile ? Resources.packageDeclaration.exec(file) : null;
+      return Resources.formatShapeSyntaxError(file, line, compiler.version, error.code, dependency?.[1]);
+    }));
+    if (errors.length > 0)
+      return errors;
     const checker = program.getTypeChecker();
     const findings: string[] = [];
     for (const [file, changed] of lines) {

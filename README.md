@@ -63,10 +63,17 @@ The coverage gate has no exclusions: every line, branch and function of both pac
 One test pauses for a fixed time: `stopsAProgramThatRunsLongerThanItsTimeAsync` in `src/noldova.tools.pipelines/tests/services/process-runner.test.ts` starts a program that would run for a minute and waits half a second for the timeout under test to stop it.
 `build.json`'s `testTimeoutMilliseconds`, the suite's hang limit, is 30000: a test that reaches it fails, named with what it waited for.
 The `test` step of the pinned tool runs every test under it and then prints the ten slowest; tools' own checks read it since `.pipelines` moved to 0.0.22.
-The accepted timing for `src/noldova.tools.pipelines/tests/services/shapes-step.test.ts` is 757 ms without coverage on a Linux test machine (median of 738, 757 and 787 ms).
-Its slowest test took 5.06 s with coverage in the [hosted Linux run](https://github.com/noldova-com/tools/actions/runs/51013591137/job/157495806775).
-The test compares two real Git commits to identify changed lines and loads TypeScript 6.0.3 to distinguish repository interfaces from external options. The examples share one comparison and one TypeScript program.
-The 30 s hang limit is about 5.9 times that hosted time. The limit rises only when it falls under three times a hosted run's slowest test.
+
+We measured the whole file without coverage on our test machines. Each median covers three runs.
+
+| Test file | Linux median | Windows median |
+| --- | ---: | ---: |
+| `src/noldova.tools.pipelines/tests/services/shapes-step.test.ts` | 1.09 s | 3.79 s |
+
+The tests compare real Git commits and load TypeScript to distinguish repository interfaces from external options.
+The shape examples share one TypeScript program. Malformed source and package declarations need a separate program because syntax errors stop the check before shape analysis.
+The slowest test, `namesSyntaxErrorsInSourceAndPackageDeclarationsWithoutTheCallersCompilerAsync`, took 3.139 s with coverage in the [hosted Linux run](https://github.com/noldova-com/tools/actions/runs/51052082118/job/157626544927).
+The 30 s hang limit is about 9.6 times that hosted time. The limit rises only when it falls under three times a hosted run's slowest test.
 Tests that need a checkout, a git repository or a clone of their own, such as those that use `git-repository.fixture.ts` and `git-clone.fixture.ts`, make it in a new folder under the system's temporary folder, outside `_build`, so that git never takes it for part of this checkout, and remove the folder when they end.
 
 ## Releases
