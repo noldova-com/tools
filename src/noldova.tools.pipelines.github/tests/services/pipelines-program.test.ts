@@ -43,7 +43,7 @@ export class PipelinesProgramTests {
 
     Assert.areEqual(1, exitCode);
     Assert.areEqual(
-      "[\"failure: Usage: pipelines source <version> <commit> | archive <folder> <version> <commit> <scope> | publish <folder> <version> <commit> <scope> <registry> <access> | nightly <commit> <registry> | prune <version> <commit> <scope> <registry> <keep-versions> | tag <version> <commit> | toolchain <node-version> [<npm-version>] | line-endings | unchanged | reproducible <folder> | dependents <version> <commit> | pins <version> <commit> | relock <repository> <request> <result file> [<lock file>=<npm script>...] | installed [<folder>] | build [--version <version>] [<package>...], or --list-copies | test [--skip-test-details] [--skip-coverage-details] [<filter>...] | timing\"]",
+      "[\"failure: Usage: pipelines source <version> <commit> | archive <folder> <version> <commit> <scope> | publish <folder> <version> <commit> <scope> <registry> <access> | nightly <commit> <registry> | prune <version> <commit> <scope> <registry> <keep-versions> | tag <version> <commit> | toolchain <node-version> [<npm-version>] | line-endings | unchanged | shapes <base> <head> | reproducible <folder> | dependents <version> <commit> | pins <version> <commit> | relock <repository> <request> <result file> [<lock file>=<npm script>...] | installed [<folder>] | build [--version <version>] [<package>...], or --list-copies | test [--skip-test-details] [--skip-coverage-details] [<filter>...] | timing\"]",
       JSON.stringify(output.lines));
   }
 
@@ -54,6 +54,7 @@ export class PipelinesProgramTests {
   @TestData("prune", "<version> <commit> <scope> <registry> <keep-versions>")
   @TestData("tag", "<version> <commit>")
   @TestData("toolchain", "<node-version> [<npm-version>]")
+  @TestData("shapes", "<base> <head>")
   @TestData("reproducible", "<folder>")
   @TestMethod
   public async runsTheStepItsFirstValueNamesAsync(stepName: string, usage: string): Promise<void> {

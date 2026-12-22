@@ -22,6 +22,7 @@
     "@noldova/context.testing": "0.0.20",
     "@noldova/context.text": "0.0.20",
     "@types/node": "26.6.6",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "typescript6": "npm:typescript@6.0.3"
   }
 }

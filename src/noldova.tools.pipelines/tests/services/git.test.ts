@@ -32,6 +32,41 @@ class FixedProcessRunner extends ProcessRunner {
 @TestClass
 export class GitTests {
   @TestMethod
+  public async reportsOnlyNewLinesInTheNewPathsAsync(): Promise<void> {
+    using repository = GitRepositoryFixture.create();
+    const first = repository.commit({ "old.ts": "one\ntwo\nthree\nfour\nfive\nsix\n", "short.ts": "keep\nremove\n", "gone.ts": "gone\n" });
+    const git = GitTests.createGit(repository);
+    fs.renameSync(path.join(repository.directory, "old.ts"), path.join(repository.directory, "new name.ts"));
+    fs.unlinkSync(path.join(repository.directory, "gone.ts"));
+    const second = repository.commit({ "new name.ts": "one\nnew\nthree\nfour\nfive\nsix\nseven\neight\n", "short.ts": "keep\n", "added.ts": "one\n", "other.md": "text\n" });
+
+    const lines = await git.changedLinesAsync(first, second, ["*.ts"]);
+
+    Assert.areEqual(2, lines.size);
+    Assert.areEqual("2,7,8", [...lines.get("new name.ts") ?? []].join(","));
+    Assert.areEqual("1", [...lines.get("added.ts") ?? []].join(","));
+    Assert.areEqual(0, (await git.changedLinesAsync(second, second, ["*.ts"])).size);
+  }
+
+  @TestData("invalid")
+  @TestData(":100644 100644 a b M\0file.ts\0\0missing")
+  @TestData(":100644 100644 a b M\0file.ts\0\0diff --git a b\ndiff --git c d")
+  @TestMethod
+  public async rejectsMismatchedPatchAndPathCountsAsync(output: string): Promise<void> {
+    const git = new Git(new FixedProcessRunner(new ProcessResult(0, output, "")), ".");
+
+    await Assert.throwsAsync(() => git.changedLinesAsync("base", "head", ["*.ts"]), ProcessException);
+  }
+
+  @TestMethod
+  public async ignoresSymbolicLinkTargetsAsync(): Promise<void> {
+    const output = ":000000 120000 0000000 abcdef0 A\0link.ts\0\0diff --git a/link.ts b/link.ts\n@@ -0,0 +1 @@\n+target";
+    const git = new Git(new FixedProcessRunner(new ProcessResult(0, output, "")), ".");
+
+    Assert.areEqual(0, (await git.changedLinesAsync("base", "head", ["*.ts"])).size);
+  }
+
+  @TestMethod
   public async commitsEveryChangeToATrackedFileAsync(): Promise<void> {
     using repository = GitRepositoryFixture.create();
     const first = repository.commit({ "a.txt": "a\n", "b.txt": "b\n" });
