@@ -41,8 +41,9 @@ export class ShapesStepTests {
     repository.write({ "node_modules/@example/items/index.d.ts": "export type Item = ;" });
     const result = await ShapesStepTests.step(repository).runAsync([base, head]);
     Assert.isFalse(result.isSuccessful);
-    Assert.isTrue(result.message.includes("bad.ts:1: TypeScript 6.0.3 cannot parse this file (TS1109)."), result.message);
-    Assert.isTrue(result.message.includes("node_modules/@example/items/index.d.ts:1: TypeScript 6.0.3 cannot parse a declaration from package @example/items (TS1110)."),
+    const { default: compiler } = await import("typescript6");
+    Assert.isTrue(result.message.includes(`bad.ts:1: TypeScript ${compiler.version} cannot parse this file (TS1109).`), result.message);
+    Assert.isTrue(result.message.includes(`node_modules/@example/items/index.d.ts:1: TypeScript ${compiler.version} cannot parse a declaration from package @example/items (TS1110).`),
       result.message);
     Assert.isFalse(result.message.includes("uses.ts:"));
   }

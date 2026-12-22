@@ -21,13 +21,14 @@ This document holds only what is this repository's own; a rule here that is stri
 
 ## 2. Running in a pipeline
 
-- The packages' only runtime dependencies are Noldova's own published packages, such as `@noldova/context.json`, pinned, so a pipeline job installs nothing from anyone else.
-  This is stricter than the TypeScript standard's [Dependencies](https://github.com/noldova-com/.github/blob/main/standards/stacks/TYPESCRIPT.md#dependencies), which allows pinned ones.
+- The packages pin their runtime dependencies. The only one outside Noldova is `typescript` at exactly 6.0.3.
+  The maintainer approved this exception because the repositories already build with TypeScript and this version has no runtime dependencies or install scripts.
+  Every job that installs the tool, including release jobs, installs the compiler. Only the shapes step loads it.
 - `@noldova/tools.pipelines.github` pins each `@noldova/context.*` package that `@noldova/tools.pipelines` pins, at the same version, `@noldova/context.core` among them.
   A job installs the tool into a fresh folder, where npm places the tool's own dependencies first; so the context packages' peer ranges take those copies rather than a newer context, and one `@noldova/context.core` loads.
-- The shapes step loads the checked repository's TypeScript 6.0.3 after checking its manifest.
-  The tools checkout uses the development alias `typescript6` for compiler API types and tests while its own build uses TypeScript 7.
-  Neither published package depends on the alias.
+- The maintainer approved the npm alias `typescript6` for `npm:typescript@6.0.3` in `@noldova/tools.pipelines` and in the checkout so the build can keep TypeScript 7.
+  The shapes step needs the TypeScript 6 compiler API to resolve contextual types and symbols using the checked repository's declarations.
+  Reimplementing that resolution would duplicate the compiler and risk flagging options passed to outside libraries.
 - Each step checks before it acts.
   When a check fails, the step stops with a message that says what is wrong and exits with code 1, without a stack trace.
   A check is for what a person sets, such as the version and the commit a release is given; a fault, such as git failing to start or a file every build reads being malformed, throws and ends the run with its stack trace.

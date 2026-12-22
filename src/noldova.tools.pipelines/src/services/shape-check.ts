@@ -35,7 +35,7 @@ export class ShapeCheck {
       const file = path.relative(this.root, source.fileName).split(path.sep).join("/");
       const line = source.getLineAndCharacterOfPosition(error.start).line + 1;
       const dependency = source.isDeclarationFile ? Resources.packageDeclaration.exec(file) : null;
-      return Resources.formatShapeSyntaxError(file, line, error.code, dependency?.[1]);
+      return Resources.formatShapeSyntaxError(file, line, compiler.version, error.code, dependency?.[1]);
     }));
     if (errors.length > 0)
       return errors;

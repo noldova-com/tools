@@ -476,9 +476,9 @@ export class Resources {
     return `Commit ${commit} is not in this repository.`;
   }
 
-  public static formatShapeSyntaxError(file: string, line: number, code: number, dependency: string | undefined): string {
+  public static formatShapeSyntaxError(file: string, line: number, version: string, code: number, dependency: string | undefined): string {
     const subject = dependency ? `a declaration from package ${dependency}` : "this file";
-    return `${file}:${line}: TypeScript 6.0.3 cannot parse ${subject} (TS${code}).`;
+    return `${file}:${line}: TypeScript ${version} cannot parse ${subject} (TS${code}).`;
   }
 
   public static formatShapesChecked(count: number): string {
