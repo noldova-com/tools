@@ -19,9 +19,9 @@
     "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
-    "@noldova/context.core": "0.0.20",
-    "@noldova/context.exceptions": "0.0.20",
-    "@noldova/context.json": "0.0.20",
+    "@noldova/context.core": "0.0.24",
+    "@noldova/context.exceptions": "0.0.24",
+    "@noldova/context.json": "0.0.24",
     "typescript6": "npm:typescript@6.0.3"
   }
 }
