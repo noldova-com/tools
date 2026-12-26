@@ -36,7 +36,7 @@ env:
 jobs:
   versions:
     name: Versions
-    uses: noldova-com/.github/.github/workflows/versions.yml@3c914f99c74d53420aa73e327522b20a129e1eae # v2.69.0
+    uses: noldova-com/.github/.github/workflows/versions.yml@9e81310696b70f1624deae6c94c227384f5f83dc # v2.71.0
     permissions: {}
     with:
       targets: linux-x64
@@ -198,7 +198,7 @@ jobs:
     name: Propose the version to dependents
     needs: publish
     if: github.ref == 'refs/heads/main'
-    uses: noldova-com/.github/.github/workflows/update-dependents.yml@3c914f99c74d53420aa73e327522b20a129e1eae # v2.69.0
+    uses: noldova-com/.github/.github/workflows/update-dependents.yml@9e81310696b70f1624deae6c94c227384f5f83dc # v2.71.0
     permissions:
       contents: read
     with:
